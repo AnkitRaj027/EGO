@@ -97,7 +97,10 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
         onOpenChange(false);
       } else {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
-        await updateProfile(cred.user, { displayName: 'Ankit' });
+        const defaultName = email.split('@')[0]?.trim();
+        if (defaultName) {
+          await updateProfile(cred.user, { displayName: defaultName });
+        }
         onOpenChange(false);
       }
     } catch (err) {
@@ -164,7 +167,7 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
                 <Input
                   type="email"
                   required
-                  placeholder="ankit@example.com"
+                  placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />

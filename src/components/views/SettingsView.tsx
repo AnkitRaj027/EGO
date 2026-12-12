@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Bell, Cloud, Download, LogOut, Moon, Sun, User } from 'lucide-react';
 import { useEgo } from '@/components/providers/EgoProvider';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,13 +19,18 @@ export function SettingsView({ onOpenAuth }: SettingsViewProps) {
   const [name, setName] = useState(state.profile.fullName);
   const [timezone, setTimezone] = useState(state.profile.timezone);
 
+  useEffect(() => {
+    setName(state.profile.fullName);
+    setTimezone(state.profile.timezone);
+  }, [state.profile.fullName, state.profile.timezone]);
+
   const prefs = state.profile.notificationPreferences;
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     updateProfile({
-      fullName: name.trim() || 'Ankit',
-      timezone: timezone.trim() || 'Asia/Kolkata',
+      fullName: name.trim(),
+      timezone: timezone.trim() || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     });
   };
 
@@ -72,7 +77,11 @@ export function SettingsView({ onOpenAuth }: SettingsViewProps) {
           <form onSubmit={handleSaveProfile} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <label className="text-xs text-muted-foreground">Display Name</label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} />
+              <Input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Your name"
+              />
             </div>
             <div className="space-y-1">
               <label className="text-xs text-muted-foreground">Timezone</label>

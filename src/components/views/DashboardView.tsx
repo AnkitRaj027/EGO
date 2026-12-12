@@ -129,7 +129,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
             suppressHydrationWarning
             className="mt-1.5 text-3xl font-normal tracking-tight sm:text-4xl"
           >
-            {greeting}, {state.profile.fullName || 'Ankit'}.
+            {state.profile.fullName ? `${greeting}, ${state.profile.fullName}.` : `${greeting}.`}
           </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
             Build the person you want to become.

@@ -52,10 +52,10 @@ export function createDefaultState(): EgoStoreState {
   const now = new Date().toISOString();
   return {
     profile: {
-      id: 'local-ankit',
+      id: 'local-user',
       email: '',
-      fullName: 'Ankit',
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
+      fullName: '',
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       theme: 'system',
       notificationPreferences: DEFAULT_NOTIFICATION_PREFERENCES,
     },

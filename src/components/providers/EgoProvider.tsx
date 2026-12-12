@@ -177,6 +177,17 @@ export function EgoProvider({ children }: { children: React.ReactNode }) {
 
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setUserId(user?.uid ?? null);
+      if (user) {
+        setState((prev) => ({
+          ...prev,
+          profile: {
+            ...prev.profile,
+            id: user.uid,
+            email: user.email || prev.profile.email,
+            fullName: prev.profile.fullName || user.displayName || '',
+          },
+        }));
+      }
     });
 
     return () => {
@@ -568,13 +579,23 @@ export function EgoProvider({ children }: { children: React.ReactNode }) {
 
   const updateProfile = useCallback(
     (patch: Partial<UserProfile>) => {
+      const now = new Date().toISOString();
       setState((prev) => ({
         ...prev,
         profile: { ...prev.profile, ...patch },
       }));
+      const payload: Record<string, unknown> = { id: 'main', updated_at: now };
+      if (patch.fullName !== undefined) payload.full_name = patch.fullName;
+      if (patch.email !== undefined) payload.email = patch.email;
+      if (patch.timezone !== undefined) payload.timezone = patch.timezone;
+      if (patch.theme !== undefined) payload.theme = patch.theme;
+      if (patch.notificationPreferences !== undefined) {
+        payload.notification_preferences = patch.notificationPreferences;
+      }
+      queueMutation('profiles', 'upsert', payload);
       notify('Preferences updated');
     },
-    [notify]
+    [notify, queueMutation]
   );
 
   const signOut = useCallback(async () => {

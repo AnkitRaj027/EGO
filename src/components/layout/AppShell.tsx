@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   Award,
@@ -17,6 +17,8 @@ import {
   NotebookPen,
   Plus,
   Settings,
+  Sparkles,
+  Sun,
   Target,
   WifiOff,
   X,
@@ -55,8 +57,32 @@ const NAV_ITEMS: { id: NavSection; label: string; icon: React.ComponentType<{ cl
 const MOBILE_PRIMARY_TABS: NavSection[] = ['dashboard', 'habits', 'curiosity', 'journal'];
 
 export function AppShell() {
-  const { isOnline, isAuthenticated, isSyncing, canInstallPwa, triggerInstallPwa, toastMessage } =
-    useEgo();
+  const {
+    state,
+    updateProfile,
+    isOnline,
+    isAuthenticated,
+    isSyncing,
+    canInstallPwa,
+    triggerInstallPwa,
+    toastMessage,
+  } = useEgo();
+
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const isDark =
+    mounted &&
+    (state.profile.theme === 'dark' ||
+      (state.profile.theme === 'system' &&
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches));
+
+  const toggleTheme = () => {
+    updateProfile({ theme: isDark ? 'light' : 'dark' });
+  };
 
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
   const [habitDimensionFilter, setHabitDimensionFilter] = useState<DimensionId | undefined>(
@@ -86,14 +112,26 @@ export function AppShell() {
               EVOLVE. GROW. OWN IT.
             </p>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setEveningCheckInOpen(true)}
-            title="60-Second Evening Check-In"
-          >
-            <Moon className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggleTheme}
+              title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setEveningCheckInOpen(true)}
+              title="60-Second Evening Check-In"
+              aria-label="60-Second Evening Check-In"
+            >
+              <Sparkles className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto p-3">
@@ -159,12 +197,21 @@ export function AppShell() {
         </div>
         <div className="flex items-center gap-1.5">
           <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleTheme}
+            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </Button>
+          <Button
             variant="outline"
             size="sm"
             onClick={() => setEveningCheckInOpen(true)}
             className="gap-1.5 text-xs"
           >
-            <Moon className="h-3.5 w-3.5" /> Evening
+            <Sparkles className="h-3.5 w-3.5" /> Evening
           </Button>
           {canInstallPwa && (
             <Button variant="outline" size="sm" onClick={triggerInstallPwa}>
