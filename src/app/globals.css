@@ -1,0 +1,83 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Warm Paper & Ink */
+    --background: 40 45% 94%;
+    --foreground: 30 11% 11%;
+    --card: 42 100% 99%;
+    --card-foreground: 30 11% 11%;
+    --popover: 42 100% 99%;
+    --popover-foreground: 30 11% 11%;
+    --primary: 14 57% 46%;
+    --primary-foreground: 42 100% 99%;
+    --secondary: 39 40% 89%;
+    --secondary-foreground: 30 11% 11%;
+    --muted: 39 40% 89%;
+    --muted-foreground: 35 12% 39%;
+    --accent: 136 18% 35%;
+    --accent-foreground: 42 100% 99%;
+    --destructive: 0 72% 48%;
+    --destructive-foreground: 42 100% 99%;
+    --border: 38 30% 81%;
+    --input: 38 30% 81%;
+    --ring: 14 57% 46%;
+    --radius: 0.875rem;
+  }
+
+  .dark {
+    /* Warm Espresso Ink */
+    --background: 30 14% 9%;
+    --foreground: 39 38% 92%;
+    --card: 30 13% 13%;
+    --card-foreground: 39 38% 92%;
+    --popover: 30 13% 13%;
+    --popover-foreground: 39 38% 92%;
+    --primary: 14 63% 56%;
+    --primary-foreground: 30 14% 9%;
+    --secondary: 30 12% 18%;
+    --secondary-foreground: 39 38% 92%;
+    --muted: 30 12% 18%;
+    --muted-foreground: 36 16% 62%;
+    --accent: 136 22% 45%;
+    --accent-foreground: 30 14% 9%;
+    --destructive: 0 63% 45%;
+    --destructive-foreground: 39 38% 92%;
+    --border: 30 12% 22%;
+    --input: 30 12% 22%;
+    --ring: 14 63% 56%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground antialiased selection:bg-primary/15;
+    overflow-x: hidden;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-serif), Georgia, serif;
+    letter-spacing: -0.015em;
+  }
+}
+
+/* Subtle custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 9999px;
+}
