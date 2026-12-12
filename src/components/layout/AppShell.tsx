@@ -54,7 +54,9 @@ const NAV_ITEMS: { id: NavSection; label: string; icon: React.ComponentType<{ cl
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
-const MOBILE_PRIMARY_TABS: NavSection[] = ['dashboard', 'habits', 'curiosity', 'journal'];
+const MOBILE_LEFT_TABS: NavSection[] = ['dashboard', 'habits'];
+const MOBILE_RIGHT_TABS: NavSection[] = ['curiosity'];
+const MOBILE_DOCK_TABS: NavSection[] = [...MOBILE_LEFT_TABS, ...MOBILE_RIGHT_TABS];
 
 export function AppShell() {
   const {
@@ -190,42 +192,44 @@ export function AppShell() {
       </aside>
 
       {/* Mobile Top Bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-card/90 px-4 backdrop-blur-md lg:hidden">
-        <div className="flex items-center gap-2">
-          <span className="text-base font-bold tracking-[0.18em]">EGO</span>
-          {!isOnline && <WifiOff className="h-3.5 w-3.5 text-amber-500" />}
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={toggleTheme}
-            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-          >
-            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setEveningCheckInOpen(true)}
-            className="gap-1.5 text-xs"
-          >
-            <Sparkles className="h-3.5 w-3.5" /> Evening
-          </Button>
-          {canInstallPwa && (
-            <Button variant="outline" size="sm" onClick={triggerInstallPwa}>
-              Install
+      <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-[#FAF5EC]/85 pt-[env(safe-area-inset-top)] backdrop-blur-md dark:border-white/[0.06] dark:bg-[#14110F]/85 dark:text-[#F5EFE6] lg:hidden">
+        <div className="flex h-14 items-center justify-between px-4">
+          <div className="flex items-center gap-2">
+            <span className="text-base font-bold tracking-[0.18em]">EGO</span>
+            {!isOnline && <WifiOff className="h-3.5 w-3.5 text-amber-500" />}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggleTheme}
+              title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
-          )}
-          <Button variant="ghost" size="icon" onClick={() => setAuthOpen(true)} title="Sync">
-            <Cloud className={`h-4 w-4 ${isAuthenticated ? 'text-emerald-500' : ''}`} />
-          </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEveningCheckInOpen(true)}
+              className="gap-1.5 text-xs"
+            >
+              <Sparkles className="h-3.5 w-3.5" /> Evening
+            </Button>
+            {canInstallPwa && (
+              <Button variant="outline" size="sm" onClick={triggerInstallPwa}>
+                Install
+              </Button>
+            )}
+            <Button variant="ghost" size="icon" onClick={() => setAuthOpen(true)} title="Sync">
+              <Cloud className={`h-4 w-4 ${isAuthenticated ? 'text-emerald-500' : ''}`} />
+            </Button>
+          </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="pb-24 pt-5 lg:pb-12 lg:pl-64 lg:pt-8">
+      <main className="pb-28 pt-5 lg:pb-12 lg:pl-64 lg:pt-8">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
           {activeSection === 'dashboard' && <DashboardView onNavigate={navigate} />}
           {activeSection === 'habits' && (
@@ -255,12 +259,12 @@ export function AppShell() {
         </div>
       </main>
 
-      {/* Quick-Add Floating Action Button */}
+      {/* Desktop Quick-Add Floating Action Button */}
       <button
         type="button"
         onClick={() => setQuickAddOpen(true)}
         aria-label="Quick Add"
-        className="fixed bottom-20 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 active:scale-95 lg:bottom-6 lg:right-6"
+        className="fixed bottom-6 right-6 z-40 hidden h-12 w-12 items-center justify-center rounded-full bg-[#D96B43] text-[#F5EFE6] shadow-lg transition-transform hover:scale-105 active:scale-95 lg:flex"
       >
         <Plus className="h-5 w-5" />
       </button>
@@ -322,9 +326,12 @@ export function AppShell() {
         </div>
       )}
 
-      {/* Mobile Bottom Navigation Bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-border bg-card/95 px-2 backdrop-blur-md lg:hidden">
-        {MOBILE_PRIMARY_TABS.map((tabId) => {
+      {/* Mobile Floating Pill Dock */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="fixed inset-x-4 bottom-[calc(12px+env(safe-area-inset-bottom))] z-40 mx-auto flex h-16 max-w-md items-center justify-around rounded-full border border-black/[0.08] bg-[#FAF5EC]/90 px-2 shadow-2xl backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#1E1A17]/90 lg:hidden"
+      >
+        {MOBILE_LEFT_TABS.map((tabId) => {
           const item = NAV_ITEMS.find((n) => n.id === tabId)!;
           const Icon = item.icon;
           const active = activeSection === tabId;
@@ -333,23 +340,58 @@ export function AppShell() {
               key={tabId}
               type="button"
               onClick={() => navigate(tabId)}
-              className={`flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium ${
-                active ? 'text-foreground' : 'text-muted-foreground'
+              className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition-transform active:scale-95 ${
+                active
+                  ? 'bg-[#D96B43]/15 text-[#D96B43]'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <Icon className="h-5 w-5" />
+              <Icon className="h-[18px] w-[18px]" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={() => setQuickAddOpen(true)}
+          aria-label="Quick Add"
+          className="-mt-5 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#D96B43] text-[#F5EFE6] shadow-lg transition-transform hover:scale-105 active:scale-95"
+        >
+          <Plus className="h-5 w-5" />
+        </button>
+
+        {MOBILE_RIGHT_TABS.map((tabId) => {
+          const item = NAV_ITEMS.find((n) => n.id === tabId)!;
+          const Icon = item.icon;
+          const active = activeSection === tabId;
+          return (
+            <button
+              key={tabId}
+              type="button"
+              onClick={() => navigate(tabId)}
+              className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition-transform active:scale-95 ${
+                active
+                  ? 'bg-[#D96B43]/15 text-[#D96B43]'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Icon className="h-[18px] w-[18px]" />
               <span>{item.label === 'Curiosity Hub' ? 'Learn' : item.label}</span>
             </button>
           );
         })}
+
         <button
           type="button"
           onClick={() => setMobileMenuOpen(true)}
-          className={`flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium ${
-            !MOBILE_PRIMARY_TABS.includes(activeSection) ? 'text-foreground' : 'text-muted-foreground'
+          className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition-transform active:scale-95 ${
+            !MOBILE_DOCK_TABS.includes(activeSection)
+              ? 'bg-[#D96B43]/15 text-[#D96B43]'
+              : 'text-muted-foreground hover:text-foreground'
           }`}
         >
-          <Menu className="h-5 w-5" />
+          <Menu className="h-[18px] w-[18px]" />
           <span>More</span>
         </button>
       </nav>
@@ -395,7 +437,7 @@ export function AppShell() {
 
       {/* Subtle Toast */}
       {toastMessage && (
-        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full border border-border bg-primary px-4 py-2 text-xs font-medium text-primary-foreground shadow-lg lg:bottom-6">
+        <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-border bg-primary px-4 py-2 text-xs font-medium text-primary-foreground shadow-lg lg:bottom-6">
           {toastMessage}
         </div>
       )}

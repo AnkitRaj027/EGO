@@ -9,16 +9,17 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'default',
+    statusBarStyle: 'black-translucent',
     title: 'EGO',
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#F7F1E5',
+  themeColor: '#14110F',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
+  viewportFit: 'cover',
 };
 
 export default function RootLayout({
