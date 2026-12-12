@@ -9,6 +9,7 @@ import {
   GoogleAuthProvider,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   updateProfile,
 } from 'firebase/auth';
 import { getFirebaseAuth, isFirebaseConfigured } from '@/lib/firebase/client';
@@ -35,13 +36,49 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
     setLoading(true);
     setError(null);
     setMessage(null);
+    const provider = new GoogleAuthProvider();
+    const isStandalonePwa =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(display-mode: standalone)').matches ||
+        (window.navigator as Navigator & { standalone?: boolean }).standalone === true);
+
     try {
-      const provider = new GoogleAuthProvider();
+      if (isStandalonePwa) {
+        await signInWithRedirect(auth, provider);
+        return;
+      }
       await signInWithPopup(auth, provider);
       onOpenChange(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Google sign-in failed');
+      const code = (err as { code?: string })?.code;
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        await signInWithRedirect(auth, provider);
+        return;
+      }
+      if (code === 'auth/popup-closed-by-user') {
+        setError(
+          'Sign-in popup closed. If you are on mobile or an installed app, tap "Use redirect sign-in" below.'
+        );
+      } else {
+        setError(err instanceof Error ? err.message : 'Google sign-in failed');
+      }
     } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleRedirect = async () => {
+    const auth = getFirebaseAuth();
+    if (!auth) return;
+    setLoading(true);
+    setError(null);
+    try {
+      await signInWithRedirect(auth, new GoogleAuthProvider());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google redirect sign-in failed');
       setLoading(false);
     }
   };
@@ -145,7 +182,23 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
-              {error && <p className="text-xs text-destructive">{error}</p>}
+              {error && (
+                <div className="space-y-1.5">
+                  <p className="text-xs text-destructive">{error}</p>
+                  {error.includes('redirect sign-in') && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="w-full"
+                      onClick={handleGoogleRedirect}
+                      disabled={loading}
+                    >
+                      Use redirect sign-in
+                    </Button>
+                  )}
+                </div>
+              )}
               {message && <p className="text-xs text-emerald-600 dark:text-emerald-400">{message}</p>}
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? 'Please wait...' : mode === 'signin' ? 'Sign In' : 'Create Account'}

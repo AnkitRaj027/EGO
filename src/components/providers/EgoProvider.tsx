@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signOut as firebaseSignOut } from 'firebase/auth';
+import { getRedirectResult, onAuthStateChanged, signOut as firebaseSignOut } from 'firebase/auth';
 import { computeDashboardMetrics, EgoDashboardMetrics, evaluateNewAchievements } from '@/lib/analytics';
 import { getFirebaseAuth, isFirebaseConfigured } from '@/lib/firebase/client';
 import {
@@ -172,6 +172,8 @@ export function EgoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const auth = getFirebaseAuth();
     if (!auth) return;
+
+    getRedirectResult(auth).catch(() => {});
 
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setUserId(user?.uid ?? null);
