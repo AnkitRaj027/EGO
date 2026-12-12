@@ -1,16 +1,17 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, signOut as firebaseSignOut } from 'firebase/auth';
 import { computeDashboardMetrics, EgoDashboardMetrics, evaluateNewAchievements } from '@/lib/analytics';
+import { getFirebaseAuth, isFirebaseConfigured } from '@/lib/firebase/client';
 import {
   createDefaultState,
   createInitialCuriosityTopic,
-  flushSyncQueueToSupabase,
+  flushSyncQueueToFirestore,
   loadLocalState,
-  pullStateFromSupabase,
+  pullStateFromFirestore,
   saveLocalState,
 } from '@/lib/storage';
-import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import {
   ActivityStatus,
   DailyActivityLog,
@@ -80,7 +81,7 @@ export function EgoProvider({ children }: { children: React.ReactNode }) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
-  const supabaseReady = isSupabaseConfigured();
+  const supabaseReady = isFirebaseConfigured();
 
   const notify = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -167,27 +168,21 @@ export function EgoProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Supabase Auth & Realtime Sync
+  // Firebase Auth listener
   useEffect(() => {
-    const supabase = createClient();
-    if (!supabase) return;
+    const auth = getFirebaseAuth();
+    if (!auth) return;
 
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) {
-        setUserId(data.user.id);
-      }
-    });
-
-    const { data: authSub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUserId(session?.user?.id ?? null);
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setUserId(user?.uid ?? null);
     });
 
     return () => {
-      authSub.subscription.unsubscribe();
+      unsubscribe();
     };
   }, []);
 
-  // Pull remote state from Supabase once per signed-in user session
+  // Pull remote state from Firestore once per signed-in user session
   useEffect(() => {
     if (!hasHydrated || !isOnline || !userId) {
       if (!userId) pulledUserRef.current = null;
@@ -201,8 +196,8 @@ export function EgoProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       try {
         const flushed =
-          state.syncQueue.length > 0 ? await flushSyncQueueToSupabase(state, userId) : state;
-        const merged = await pullStateFromSupabase(userId, flushed);
+          state.syncQueue.length > 0 ? await flushSyncQueueToFirestore(state, userId) : state;
+        const merged = await pullStateFromFirestore(userId, flushed);
         if (active) {
           setState(merged);
         }
@@ -221,7 +216,7 @@ export function EgoProvider({ children }: { children: React.ReactNode }) {
     if (!hasHydrated || !isOnline || !userId || state.syncQueue.length === 0) return;
     let active = true;
     setIsSyncing(true);
-    flushSyncQueueToSupabase(state, userId)
+    flushSyncQueueToFirestore(state, userId)
       .then((updated) => {
         if (active && updated.syncQueue.length !== state.syncQueue.length) {
           setState(updated);
@@ -581,9 +576,9 @@ export function EgoProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    const supabase = createClient();
-    if (supabase) {
-      await supabase.auth.signOut();
+    const auth = getFirebaseAuth();
+    if (auth) {
+      await firebaseSignOut(auth);
     }
     setUserId(null);
     notify('Signed out');

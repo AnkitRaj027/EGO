@@ -4,7 +4,14 @@ import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import {
+  createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  updateProfile,
+} from 'firebase/auth';
+import { getFirebaseAuth, isFirebaseConfigured } from '@/lib/firebase/client';
 import { Cloud, Lock, Mail } from 'lucide-react';
 
 interface AuthModalProps {
@@ -20,54 +27,47 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const configured = isSupabaseConfigured();
+  const configured = isFirebaseConfigured();
 
   const handleGoogleLogin = async () => {
-    const supabase = createClient();
-    if (!supabase) return;
+    const auth = getFirebaseAuth();
+    if (!auth) return;
     setLoading(true);
     setError(null);
-    const { error: err } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    });
-    if (err) setError(err.message);
-    setLoading(false);
+    setMessage(null);
+    try {
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(auth, provider);
+      onOpenChange(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google sign-in failed');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-    const supabase = createClient();
-    if (!supabase) return;
+    const auth = getFirebaseAuth();
+    if (!auth) return;
     setLoading(true);
     setError(null);
     setMessage(null);
 
-    if (mode === 'signin') {
-      const { error: err } = await supabase.auth.signInWithPassword({ email, password });
-      if (err) {
-        setError(err.message);
+    try {
+      if (mode === 'signin') {
+        await signInWithEmailAndPassword(auth, email, password);
+        onOpenChange(false);
       } else {
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        await updateProfile(cred.user, { displayName: 'Ankit' });
         onOpenChange(false);
       }
-    } else {
-      const { error: err } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: { full_name: 'Ankit' },
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
-        },
-      });
-      if (err) {
-        setError(err.message);
-      } else {
-        setMessage('Account created. Check your email if confirmation is enabled.');
-      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Authentication failed');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (
@@ -87,11 +87,12 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
           <div className="rounded-lg border border-border bg-secondary/50 p-4 text-sm text-muted-foreground space-y-2">
             <p className="font-medium text-foreground">Local-First Mode Active</p>
             <p>
-              Supabase environment variables are not configured yet. All your progress is safely stored on this device and queued for sync.
+              Firebase environment variables are not configured yet. All your progress is safely stored on this device and queued for sync.
             </p>
             <p className="text-xs">
-              Add <code className="rounded bg-card px-1 py-0.5">NEXT_PUBLIC_SUPABASE_URL</code> and{' '}
-              <code className="rounded bg-card px-1 py-0.5">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to enable cloud sync and Google login.
+              Add <code className="rounded bg-card px-1 py-0.5">NEXT_PUBLIC_FIREBASE_API_KEY</code>,{' '}
+              <code className="rounded bg-card px-1 py-0.5">NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN</code>, and{' '}
+              <code className="rounded bg-card px-1 py-0.5">NEXT_PUBLIC_FIREBASE_PROJECT_ID</code> to enable cloud sync and Google login.
             </p>
           </div>
         ) : (

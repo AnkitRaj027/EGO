@@ -1,9 +1,10 @@
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import {
   CURIOSITY_SCHEDULE,
   DEFAULT_HABITS_SEED,
   DEFAULT_NOTIFICATION_PREFERENCES,
 } from './constants';
-import { createClient } from './supabase/client';
+import { getFirebaseDb } from './firebase/client';
 import {
   Achievement,
   DailyActivityLog,
@@ -120,25 +121,34 @@ export function saveLocalState(state: EgoStoreState): void {
   }
 }
 
-export async function flushSyncQueueToSupabase(state: EgoStoreState, userId: string): Promise<EgoStoreState> {
-  const supabase = createClient();
-  if (!supabase || state.syncQueue.length === 0) return state;
+function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+}
+
+export async function flushSyncQueueToFirestore(
+  state: EgoStoreState,
+  userId: string
+): Promise<EgoStoreState> {
+  const db = getFirebaseDb();
+  if (!db || state.syncQueue.length === 0) return state;
 
   const remaining = [];
   for (const mutation of state.syncQueue) {
     try {
+      const docId = String(mutation.payload.id || mutation.id);
+      const ref =
+        mutation.table === 'profiles'
+          ? doc(db, 'users', userId, 'profile', 'main')
+          : doc(db, 'users', userId, mutation.table, docId);
+
       if (mutation.action === 'upsert') {
-        const { error } = await supabase
-          .from(mutation.table)
-          .upsert({ ...mutation.payload, user_id: userId });
-        if (error) remaining.push(mutation);
+        await setDoc(ref, stripUndefined({ ...mutation.payload, user_id: userId }), { merge: true });
       } else if (mutation.action === 'delete') {
-        const { error } = await supabase
-          .from(mutation.table)
-          .delete()
-          .eq('id', mutation.payload.id as string)
-          .eq('user_id', userId);
-        if (error) remaining.push(mutation);
+        await deleteDoc(ref);
       }
     } catch {
       remaining.push(mutation);
@@ -163,203 +173,228 @@ function mergeByKey<T>(localItems: T[], remoteItems: T[], getKey: (item: T) => s
 }
 
 /**
- * Pulls all user-owned records from Supabase and merges them with local state
- * (remote records take precedence on matching keys while preserving unsynced local items).
+ * Pulls all user-owned records from Firestore under users/{userId}/...
+ * and merges them with local state.
  */
-export async function pullStateFromSupabase(
+export async function pullStateFromFirestore(
   userId: string,
   localState: EgoStoreState
 ): Promise<EgoStoreState> {
-  const supabase = createClient();
-  if (!supabase) return localState;
+  const db = getFirebaseDb();
+  if (!db) return localState;
 
   const [
-    profileRes,
-    habitsRes,
-    logsRes,
-    goalsRes,
-    journalsRes,
-    topicsRes,
-    vocabRes,
-    speakingRes,
-    techRes,
-    workoutsRes,
-    reviewsRes,
-    achievementsRes,
+    profileSnap,
+    habitsSnap,
+    logsSnap,
+    goalsSnap,
+    journalsSnap,
+    topicsSnap,
+    vocabSnap,
+    speakingSnap,
+    techSnap,
+    workoutsSnap,
+    reviewsSnap,
+    achievementsSnap,
   ] = await Promise.all([
-    supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
-    supabase.from('habits').select('*').eq('user_id', userId).order('sort_order', { ascending: true }),
-    supabase.from('daily_activity_logs').select('*').eq('user_id', userId),
-    supabase.from('goals').select('*').eq('user_id', userId),
-    supabase.from('journals').select('*').eq('user_id', userId),
-    supabase.from('learning_topics').select('*').eq('user_id', userId),
-    supabase.from('vocabulary').select('*').eq('user_id', userId),
-    supabase.from('speaking_sessions').select('*').eq('user_id', userId),
-    supabase.from('technical_learning').select('*').eq('user_id', userId),
-    supabase.from('workout_logs').select('*').eq('user_id', userId),
-    supabase.from('reviews').select('*').eq('user_id', userId),
-    supabase.from('achievements').select('*').eq('user_id', userId),
+    getDoc(doc(db, 'users', userId, 'profile', 'main')),
+    getDocs(collection(db, 'users', userId, 'habits')),
+    getDocs(collection(db, 'users', userId, 'daily_activity_logs')),
+    getDocs(collection(db, 'users', userId, 'goals')),
+    getDocs(collection(db, 'users', userId, 'journals')),
+    getDocs(collection(db, 'users', userId, 'learning_topics')),
+    getDocs(collection(db, 'users', userId, 'vocabulary')),
+    getDocs(collection(db, 'users', userId, 'speaking_sessions')),
+    getDocs(collection(db, 'users', userId, 'technical_learning')),
+    getDocs(collection(db, 'users', userId, 'workout_logs')),
+    getDocs(collection(db, 'users', userId, 'reviews')),
+    getDocs(collection(db, 'users', userId, 'achievements')),
   ]);
 
-  const remoteProfile = profileRes.data;
+  const remoteProfile = profileSnap.exists() ? (profileSnap.data() as Record<string, unknown>) : null;
   const profile = remoteProfile
     ? {
         ...localState.profile,
-        id: remoteProfile.id || userId,
-        email: remoteProfile.email ?? localState.profile.email,
-        fullName: remoteProfile.full_name ?? localState.profile.fullName,
-        timezone: remoteProfile.timezone ?? localState.profile.timezone,
-        theme: (remoteProfile.theme as 'light' | 'dark' | 'system') ?? localState.profile.theme,
+        id: userId,
+        email: (remoteProfile.email as string) ?? localState.profile.email,
+        fullName: (remoteProfile.full_name as string) ?? localState.profile.fullName,
+        timezone: (remoteProfile.timezone as string) ?? localState.profile.timezone,
+        theme: ((remoteProfile.theme as 'light' | 'dark' | 'system') ?? localState.profile.theme),
         notificationPreferences: {
           ...localState.profile.notificationPreferences,
-          ...(remoteProfile.notification_preferences || {}),
+          ...((remoteProfile.notification_preferences as Record<string, unknown>) || {}),
         },
       }
     : { ...localState.profile, id: userId };
 
-  const remoteHabits: Habit[] = (habitsRes.data || []).map((row) => ({
-    id: row.id,
-    dimensionId: row.dimension_id as DimensionId,
-    title: row.title,
-    frequency: row.frequency,
-    reminderTime: row.reminder_time || undefined,
-    isDefault: Boolean(row.is_default),
-    isArchived: Boolean(row.is_archived),
-    sortOrder: row.sort_order ?? 0,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }));
+  const remoteHabits: Habit[] = habitsSnap.docs
+    .map((d) => d.data() as Record<string, unknown>)
+    .map((row) => ({
+      id: String(row.id),
+      dimensionId: row.dimension_id as DimensionId,
+      title: String(row.title),
+      frequency: row.frequency as Habit['frequency'],
+      reminderTime: (row.reminder_time as string) || undefined,
+      isDefault: Boolean(row.is_default),
+      isArchived: Boolean(row.is_archived),
+      sortOrder: Number(row.sort_order ?? 0),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    }))
+    .sort((a, b) => a.sortOrder - b.sortOrder);
 
-  const remoteLogs: DailyActivityLog[] = (logsRes.data || []).map((row) => ({
-    id: row.id,
-    habitId: row.habit_id,
-    logDate: row.log_date,
-    status: row.status,
-    notes: row.notes || '',
-    completedAt: row.completed_at || undefined,
-    updatedAt: row.updated_at,
-  }));
+  const remoteLogs: DailyActivityLog[] = logsSnap.docs
+    .map((d) => d.data() as Record<string, unknown>)
+    .map((row) => ({
+      id: String(row.id),
+      habitId: String(row.habit_id),
+      logDate: String(row.log_date),
+      status: row.status as DailyActivityLog['status'],
+      notes: String(row.notes || ''),
+      completedAt: (row.completed_at as string) || undefined,
+      updatedAt: String(row.updated_at),
+    }));
 
-  const remoteGoals: Goal[] = (goalsRes.data || []).map((row) => ({
-    id: row.id,
-    title: row.title,
-    description: row.description || '',
-    dimensionId: row.dimension_id as DimensionId,
-    horizon: row.horizon,
-    startDate: row.start_date,
-    targetDate: row.target_date,
-    progress: row.progress ?? 0,
-    status: row.status,
-    notes: row.notes || '',
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }));
+  const remoteGoals: Goal[] = goalsSnap.docs
+    .map((d) => d.data() as Record<string, unknown>)
+    .map((row) => ({
+      id: String(row.id),
+      title: String(row.title),
+      description: String(row.description || ''),
+      dimensionId: row.dimension_id as DimensionId,
+      horizon: row.horizon as Goal['horizon'],
+      startDate: String(row.start_date),
+      targetDate: String(row.target_date),
+      progress: Number(row.progress ?? 0),
+      status: row.status as Goal['status'],
+      notes: String(row.notes || ''),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    }));
 
-  const remoteJournals: JournalEntry[] = (journalsRes.data || []).map((row) => ({
-    id: row.id,
-    entryDate: row.entry_date,
-    mood: (row.mood as MoodType) || 'grounded',
-    tags: Array.isArray(row.tags) ? row.tags : [],
-    learnedToday: row.learned_today || '',
-    madeHappy: row.made_happy || '',
-    challengedMe: row.challenged_me || '',
-    whereImproved: row.where_improved || '',
-    doDifferently: row.do_differently || '',
-    freeNotes: row.free_notes || '',
-    isPrivate: row.is_private ?? true,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }));
+  const remoteJournals: JournalEntry[] = journalsSnap.docs
+    .map((d) => d.data() as Record<string, unknown>)
+    .map((row) => ({
+      id: String(row.id),
+      entryDate: String(row.entry_date),
+      mood: (row.mood as MoodType) || 'grounded',
+      tags: Array.isArray(row.tags) ? (row.tags as string[]) : [],
+      learnedToday: String(row.learned_today || ''),
+      madeHappy: String(row.made_happy || ''),
+      challengedMe: String(row.challenged_me || ''),
+      whereImproved: String(row.where_improved || ''),
+      doDifferently: String(row.do_differently || ''),
+      freeNotes: String(row.free_notes || ''),
+      isPrivate: row.is_private !== undefined ? Boolean(row.is_private) : true,
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    }));
 
-  const remoteTopics: LearningTopic[] = (topicsRes.data || []).map((row) => {
-    const facts = Array.isArray(row.interesting_facts) ? row.interesting_facts : [];
-    const questions = Array.isArray(row.conversation_questions) ? row.conversation_questions : [];
-    return {
-      id: row.id,
-      scheduledDate: row.scheduled_date,
-      dayOfWeek: row.day_of_week,
-      subject: row.subject,
-      title: row.title,
-      whatILearned: row.what_i_learned || '',
-      interestingFacts: [facts[0] || '', facts[1] || '', facts[2] || ''],
-      personalOpinion: row.personal_opinion || '',
-      realWorldExample: row.real_world_example || '',
-      conversationQuestions: [questions[0] || '', questions[1] || ''],
-      exploreQuestions: row.explore_questions || '',
-      isCompleted: Boolean(row.is_completed),
-      completedAt: row.completed_at || undefined,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    };
-  });
+  const remoteTopics: LearningTopic[] = topicsSnap.docs
+    .map((d) => d.data() as Record<string, unknown>)
+    .map((row) => {
+      const facts = Array.isArray(row.interesting_facts) ? (row.interesting_facts as string[]) : [];
+      const questions = Array.isArray(row.conversation_questions)
+        ? (row.conversation_questions as string[])
+        : [];
+      return {
+        id: String(row.id),
+        scheduledDate: String(row.scheduled_date),
+        dayOfWeek: String(row.day_of_week),
+        subject: String(row.subject),
+        title: String(row.title),
+        whatILearned: String(row.what_i_learned || ''),
+        interestingFacts: [facts[0] || '', facts[1] || '', facts[2] || ''],
+        personalOpinion: String(row.personal_opinion || ''),
+        realWorldExample: String(row.real_world_example || ''),
+        conversationQuestions: [questions[0] || '', questions[1] || ''],
+        exploreQuestions: String(row.explore_questions || ''),
+        isCompleted: Boolean(row.is_completed),
+        completedAt: (row.completed_at as string) || undefined,
+        createdAt: String(row.created_at),
+        updatedAt: String(row.updated_at),
+      };
+    });
 
-  const remoteVocab: VocabularyEntry[] = (vocabRes.data || []).map((row) => ({
-    id: row.id,
-    word: row.word,
-    meaning: row.meaning,
-    pronunciationNote: row.pronunciation_note || '',
-    exampleSentence: row.example_sentence || '',
-    learnedDate: row.learned_date,
-    createdAt: row.created_at,
-  }));
+  const remoteVocab: VocabularyEntry[] = vocabSnap.docs
+    .map((d) => d.data() as Record<string, unknown>)
+    .map((row) => ({
+      id: String(row.id),
+      word: String(row.word),
+      meaning: String(row.meaning),
+      pronunciationNote: String(row.pronunciation_note || ''),
+      exampleSentence: String(row.example_sentence || ''),
+      learnedDate: String(row.learned_date),
+      createdAt: String(row.created_at),
+    }));
 
-  const remoteSpeaking: SpeakingSession[] = (speakingRes.data || []).map((row) => ({
-    id: row.id,
-    sessionDate: row.session_date,
-    exerciseType: row.exercise_type,
-    prompt: row.prompt,
-    durationSeconds: row.duration_seconds ?? 0,
-    audioDataUrl: row.audio_url || undefined,
-    notes: row.notes || '',
-    createdAt: row.created_at,
-  }));
+  const remoteSpeaking: SpeakingSession[] = speakingSnap.docs
+    .map((d) => d.data() as Record<string, unknown>)
+    .map((row) => ({
+      id: String(row.id),
+      sessionDate: String(row.session_date),
+      exerciseType: row.exercise_type as SpeakingSession['exerciseType'],
+      prompt: String(row.prompt),
+      durationSeconds: Number(row.duration_seconds ?? 0),
+      audioDataUrl: (row.audio_url as string) || undefined,
+      notes: String(row.notes || ''),
+      createdAt: String(row.created_at),
+    }));
 
-  const remoteTech: TechnicalLearningItem[] = (techRes.data || []).map((row) => ({
-    id: row.id,
-    category: row.category,
-    itemType: row.item_type,
-    title: row.title,
-    status: row.status,
-    difficulty: row.difficulty || undefined,
-    githubUrl: row.github_url || undefined,
-    notes: row.notes || '',
-    completedAt: row.completed_at || undefined,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }));
+  const remoteTech: TechnicalLearningItem[] = techSnap.docs
+    .map((d) => d.data() as Record<string, unknown>)
+    .map((row) => ({
+      id: String(row.id),
+      category: row.category as TechnicalLearningItem['category'],
+      itemType: row.item_type as TechnicalLearningItem['itemType'],
+      title: String(row.title),
+      status: row.status as TechnicalLearningItem['status'],
+      difficulty: (row.difficulty as TechnicalLearningItem['difficulty']) || undefined,
+      githubUrl: (row.github_url as string) || undefined,
+      notes: String(row.notes || ''),
+      completedAt: (row.completed_at as string) || undefined,
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    }));
 
-  const remoteWorkouts: WorkoutLog[] = (workoutsRes.data || []).map((row) => ({
-    id: row.id,
-    logDate: row.log_date,
-    workoutType: row.workout_type,
-    durationMinutes: row.duration_minutes ?? 0,
-    steps: row.steps ?? 0,
-    waterMl: row.water_ml ?? 0,
-    sleepHours: Number(row.sleep_hours ?? 7.5),
-    notes: row.notes || '',
-    createdAt: row.created_at,
-  }));
+  const remoteWorkouts: WorkoutLog[] = workoutsSnap.docs
+    .map((d) => d.data() as Record<string, unknown>)
+    .map((row) => ({
+      id: String(row.id),
+      logDate: String(row.log_date),
+      workoutType: String(row.workout_type),
+      durationMinutes: Number(row.duration_minutes ?? 0),
+      steps: Number(row.steps ?? 0),
+      waterMl: Number(row.water_ml ?? 0),
+      sleepHours: Number(row.sleep_hours ?? 7.5),
+      notes: String(row.notes || ''),
+      createdAt: String(row.created_at),
+    }));
 
-  const remoteReviews: ReviewEntry[] = (reviewsRes.data || []).map((row) => ({
-    id: row.id,
-    reviewType: row.review_type,
-    periodStart: row.period_start,
-    periodEnd: row.period_end,
-    dimensionRatings: row.dimension_ratings || {},
-    reflections: row.reflections || '',
-    achievements: row.achievements || '',
-    focusAreas: row.focus_areas || '',
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }));
+  const remoteReviews: ReviewEntry[] = reviewsSnap.docs
+    .map((d) => d.data() as Record<string, unknown>)
+    .map((row) => ({
+      id: String(row.id),
+      reviewType: row.review_type as ReviewEntry['reviewType'],
+      periodStart: String(row.period_start),
+      periodEnd: String(row.period_end),
+      dimensionRatings: (row.dimension_ratings as Record<DimensionId, number>) || {},
+      reflections: String(row.reflections || ''),
+      achievements: String(row.achievements || ''),
+      focusAreas: String(row.focus_areas || ''),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    }));
 
-  const remoteAchievements: Achievement[] = (achievementsRes.data || []).map((row) => ({
-    id: row.id,
-    badgeKey: row.badge_key,
-    title: row.title,
-    description: row.description,
-    unlockedAt: row.unlocked_at,
-  }));
+  const remoteAchievements: Achievement[] = achievementsSnap.docs
+    .map((d) => d.data() as Record<string, unknown>)
+    .map((row) => ({
+      id: String(row.id),
+      badgeKey: String(row.badge_key),
+      title: String(row.title),
+      description: String(row.description),
+      unlockedAt: String(row.unlocked_at),
+    }));
 
   return {
     ...localState,
