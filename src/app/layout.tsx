@@ -8,6 +8,14 @@ export const metadata: Metadata = {
   description:
     'Build the person you want to become. Personal development and habit tracking operating system across eight life dimensions.',
   manifest: '/manifest.json',
+  icons: {
+    icon: [
+      { url: '/icon-513.png', type: 'image/png' },
+      { url: '/favicon.ico' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+    shortcut: '/icon-513.png',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',

@@ -108,11 +108,18 @@ export function AppShell() {
       {/* Desktop Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-card lg:flex">
         <div className="flex h-16 items-center justify-between border-b border-border px-5">
-          <div>
-            <span className="text-lg font-bold tracking-[0.18em]">EGO</span>
-            <p className="text-[10px] tracking-wider text-muted-foreground">
-              EVOLVE. GROW. OWN IT.
-            </p>
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/icon-192.png"
+              alt="EGO"
+              className="h-8 w-8 rounded-xl object-cover ring-1 ring-black/10 dark:ring-white/10"
+            />
+            <div>
+              <span className="text-lg font-bold tracking-[0.18em]">EGO</span>
+              <p className="text-[10px] tracking-wider text-muted-foreground">
+                EVOLVE. GROW. OWN IT.
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-1">
             <Button
@@ -195,6 +202,11 @@ export function AppShell() {
       <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-[#FAF5EC]/85 pt-[env(safe-area-inset-top)] backdrop-blur-md dark:border-white/[0.06] dark:bg-[#14110F]/85 dark:text-[#F5EFE6] lg:hidden">
         <div className="flex h-14 items-center justify-between px-4">
           <div className="flex items-center gap-2">
+            <img
+              src="/icon-192.png"
+              alt="EGO"
+              className="h-7 w-7 rounded-full object-cover ring-1 ring-black/10 dark:ring-white/10"
+            />
             <span className="text-base font-bold tracking-[0.18em]">EGO</span>
             {!isOnline && <WifiOff className="h-3.5 w-3.5 text-amber-500" />}
           </div>

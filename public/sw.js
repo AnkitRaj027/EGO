@@ -1,9 +1,9 @@
-const CACHE_NAME = 'ego-pwa-v1';
+const CACHE_NAME = 'ego-pwa-v2';
 const APP_SHELL = [
   '/',
   '/manifest.json',
-  '/icons/icon-192.svg',
-  '/icons/icon-512.svg',
+  '/icon-192.png',
+  '/icon-513.png',
 ];
 
 self.addEventListener('install', (event) => {
