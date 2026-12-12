@@ -86,3 +86,33 @@
   background: hsl(var(--border));
   border-radius: 9999px;
 }
+
+@keyframes ego-ring-draw {
+  from {
+    stroke-dashoffset: 340;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ego-emblem-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.ego-splash-emblem {
+  animation: ego-emblem-in 600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ego-splash-ring {
+  stroke-dasharray: 340;
+  stroke-dashoffset: 340;
+  animation: ego-ring-draw 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

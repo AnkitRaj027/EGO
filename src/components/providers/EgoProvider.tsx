@@ -41,6 +41,7 @@ interface EgoContextValue {
   metrics: EgoDashboardMetrics;
   isOnline: boolean;
   isAuthenticated: boolean;
+  isReady: boolean;
   isSyncing: boolean;
   supabaseReady: boolean;
   canInstallPwa: boolean;
@@ -74,6 +75,7 @@ const EgoContext = createContext<EgoContextValue | null>(null);
 export function EgoProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<EgoStoreState>(() => createDefaultState());
   const [hasHydrated, setHasHydrated] = useState(false);
+  const [authResolved, setAuthResolved] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const pulledUserRef = useRef<string | null>(null);
@@ -171,12 +173,16 @@ export function EgoProvider({ children }: { children: React.ReactNode }) {
   // Firebase Auth listener
   useEffect(() => {
     const auth = getFirebaseAuth();
-    if (!auth) return;
+    if (!auth) {
+      setAuthResolved(true);
+      return;
+    }
 
     getRedirectResult(auth).catch(() => {});
 
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setUserId(user?.uid ?? null);
+      setAuthResolved(true);
       if (user) {
         setState((prev) => ({
           ...prev,
@@ -626,6 +632,7 @@ export function EgoProvider({ children }: { children: React.ReactNode }) {
         metrics,
         isOnline,
         isAuthenticated: Boolean(userId),
+        isReady: hasHydrated && authResolved && !isSyncing,
         isSyncing,
         supabaseReady,
         canInstallPwa: Boolean(installPrompt),

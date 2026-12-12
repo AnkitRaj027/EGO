@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { EgoProvider } from '@/components/providers/EgoProvider';
+import { SplashScreen } from '@/components/layout/SplashScreen';
 
 export const metadata: Metadata = {
   title: 'EGO — Evolve. Grow. Own It.',
@@ -28,9 +29,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className="font-sans">
-        <EgoProvider>{children}</EgoProvider>
+    <html lang="en" className="bg-[#14110F]" suppressHydrationWarning>
+      <body className="bg-[#14110F] font-sans">
+        <EgoProvider>
+          <SplashScreen />
+          {children}
+        </EgoProvider>
       </body>
     </html>
   );
